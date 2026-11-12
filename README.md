@@ -38,23 +38,26 @@
 
 ## 기술 스택
 
-프론트엔드: React 18, Vite, JavaScript (JSX)
-스타일: Tailwind CSS v4
-라우팅: React Router v6
-데이터 시각화: Recharts
-캘린더: react-calendar
-CSV 파싱: papaparse
-데이터 저장: Google Sheets (외부 데이터) + localStorage (사용자 데이터)
-버전 관리: Git, GitHub
-개발 도구: VS Code, Node.js
-AI 도구: Claude (개발 보조, 디버깅, 코드 리뷰)
+| 구분 | 사용 기술 |
+|---|---|
+| 프론트엔드 | React 19, Vite 8, JavaScript (JSX) |
+| 스타일 | Tailwind CSS v4 |
+| 라우팅 | React Router v7 |
+| 데이터 시각화 | Recharts |
+| 캘린더 | react-calendar |
+| CSV 파싱 | papaparse |
+| 데이터 저장 | Google Sheets (외부 데이터) + localStorage (사용자 데이터) |
+| 버전 관리 | Git, GitHub |
+| 배포 | GitHub Actions + GitHub Pages |
+| 개발 도구 | VS Code, Node.js |
+| AI 도구 | Claude (개발 보조, 디버깅, 코드 리뷰) |
 
 ---
 
 ## 실행 방법
 
 ### 사전 요구사항
-- Node.js v18 이상
+- Node.js 20.19 이상 (Vite 8 요구사항)
 - npm
 
 ### 1. 저장소 클론
@@ -85,83 +88,48 @@ npm run build
 ---
 
 ## 폴더 구조
+
+```
 sookmyung-sw-hub/
-
 ├── public/                 # 정적 파일
-
 ├── src/
-
 │   ├── api/
-
 │   │   └── activities.js   # Google Sheets에서 활동 데이터 fetch (papaparse)
-
 │   ├── components/
-
 │   │   ├── ActivityCard.jsx    # 활동 카드 (북마크/상태/후기 통합)
-
 │   │   ├── FilterBar.jsx       # 다차원 필터·정렬 (field 옵션은 데이터 기반 동적)
-
 │   │   ├── Navbar.jsx          # 상단 네비게이션 (관리자 메뉴 조건부 표시)
-
 │   │   ├── ProfileEditor.jsx   # 회원정보 수정·탈퇴 폼
-
 │   │   ├── ReviewForm.jsx      # 후기 작성·수정 폼
-
 │   │   ├── ReviewItem.jsx      # 후기 표시
-
 │   │   ├── SearchBar.jsx       # 제목 검색창
-
 │   │   └── SiteLinks.jsx       # 외부 학교 사이트 바로가기
-
 │   ├── pages/
-
 │   │   ├── AdminPage.jsx       # 관리자 페이지 (제보 검토)
-
 │   │   ├── CalendarPage.jsx    # 캘린더 (필터 메인과 공유)
-
 │   │   ├── ChatPage.jsx        # 1:1 채팅
-
 │   │   ├── LoginPage.jsx
-
 │   │   ├── MyPage.jsx          # 마이페이지 (통계, 북마크, 후기, 제보 결과)
-
 │   │   ├── ReportPage.jsx      # 활동 제보
-
 │   │   └── SignupPage.jsx
-
 │   ├── utils/                  # 비즈니스 로직
-
 │   │   ├── application.js      # 신청 상태 관리
-
 │   │   ├── auth.js             # 인증 + 관리자 권한
-
 │   │   ├── bookmark.js         # 북마크 토글·조회
-
 │   │   ├── chat.js             # 채팅방·메시지
-
 │   │   ├── date.js             # 날짜 계산 (D-day 등)
-
 │   │   ├── filter.js           # 필터링·정렬·검색 로직
-
 │   │   ├── report.js           # 활동 제보 CRUD + 관리자 처리
-
 │   │   └── review.js           # 후기 CRUD
-
 │   ├── App.jsx                 # 최상위 + 라우팅 + 필터 상태 공유
-
 │   ├── config.js               # 외부 데이터 URL
-
 │   ├── index.css               # Tailwind + 전역 스타일
-
 │   └── main.jsx
-
 ├── index.html
-
 ├── package.json
-
 ├── vite.config.js
-
 └── README.md
+```
 
 ---
 
@@ -191,12 +159,12 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 ### localStorage (사용자별 데이터)
 
-`current_user`, `registered_users`: 인증 정보
-`bookmarked_activities`: 북마크 활동 id 배열
-`application_status`: 활동별 신청 상태
-`activity_reviews`: 후기 객체 배열
-`activity_reports`: 사용자 제보 (작성자/상태/코멘트 포함)
-`chat_rooms`, `chat_messages`: 채팅방·메시지
+- `current_user`, `registered_users`: 인증 정보
+- `bookmarked_activities`: 북마크 활동 id 배열
+- `application_status`: 활동별 신청 상태
+- `activity_reviews`: 후기 객체 배열
+- `activity_reports`: 사용자 제보 (작성자/상태/코멘트 포함)
+- `chat_rooms`, `chat_messages`: 채팅방·메시지
 
 ---
 
@@ -224,7 +192,7 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 ---
 
-## 📝 주의사항
+## 주의사항
 
 - 데모용 인증: 비밀번호가 평문으로 localStorage에 저장되므로 실제 서비스 환경엔 사용 금지.
 - 사용자 데이터는 브라우저 단위: 같은 브라우저에서만 데이터 공유. 다른 기기/브라우저에선 별도 저장.
@@ -248,10 +216,10 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 ## 링크
 
 - GitHub: https://github.com/lucyjeremy/sookmyung-sw-hub
-- 시연 영상: (제출 시 추가)
+- 배포: https://lucyjeremy.github.io/sookmyung-sw-hub/
 
 ---
 
 ## 작성자
 
-숙명여대 컴퓨터과학전공 2515930 김준영
+숙명여대 컴퓨터과학전공 김준영
