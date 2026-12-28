@@ -1,57 +1,54 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getCurrentUser, updateProfile, deleteAccount } from '../utils/auth'
+import { changePassword, deleteAccount } from '../utils/auth'
+import { useUser } from '../context/user'
 
 function ProfileEditor() {
   const navigate = useNavigate()
-  const user = getCurrentUser()
+  const { user, rename } = useUser()
 
-  const [name, setName] = useState(user?.name || '')
+  const [name, setName] = useState(user.name)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [message, setMessage] = useState({ type: '', text: '' })
+  const [saving, setSaving] = useState(false)
 
-  if (!user) {
-    return (
-      <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
-        <p className="text-gray-600 mb-3">로그인이 필요합니다.</p>
-        <button
-          onClick={() => navigate('/login')}
-          className="bg-purple-700 text-white px-4 py-2 rounded-lg hover:bg-purple-800 text-sm"
-        >
-          로그인하러 가기
-        </button>
-      </div>
-    )
-  }
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setMessage({ type: '', text: '' })
 
+    const newName = name.trim()
+    if (!newName) {
+      setMessage({ type: 'error', text: '이름을 입력해 주세요.' })
+      return
+    }
+    if (newPassword && newPassword.length < 8) {
+      setMessage({ type: 'error', text: '새 비밀번호는 8자 이상이어야 합니다.' })
+      return
+    }
+
+    setSaving(true)
     try {
-      updateProfile({ 
-        name, 
-        currentPassword: newPassword ? currentPassword : undefined,
-        newPassword: newPassword || undefined,
-      })
+      if (newPassword) await changePassword(user.email, currentPassword, newPassword)
+      if (newName !== user.name) await rename(newName)
       setMessage({ type: 'success', text: '정보가 수정되었습니다.' })
       setCurrentPassword('')
       setNewPassword('')
     } catch (err) {
       setMessage({ type: 'error', text: err.message })
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleDelete = () => {
-    if (!confirm('정말 회원 탈퇴하시겠어요?\n모든 북마크·후기·신청 현황 데이터가 삭제됩니다.')) return
+  const handleDelete = async () => {
+    if (!confirm('정말 회원 탈퇴하시겠어요?\n북마크·후기·신청 현황·제보·채팅이 모두 삭제됩니다.')) return
     if (!confirm('한 번 더 확인합니다. 정말 탈퇴하시겠어요?')) return
-    
+
     try {
-      deleteAccount()
+      await deleteAccount()
       alert('회원 탈퇴가 완료되었습니다.')
       navigate('/')
-      window.location.reload()
     } catch (err) {
       alert(err.message)
     }
@@ -81,6 +78,7 @@ function ProfileEditor() {
           <input
             type="text"
             value={name}
+            maxLength={20}
             onChange={(e) => setName(e.target.value)}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
           />
@@ -95,6 +93,7 @@ function ProfileEditor() {
           <input
             type="password"
             value={currentPassword}
+            autoComplete="current-password"
             onChange={(e) => setCurrentPassword(e.target.value)}
             placeholder="현재 비밀번호 입력"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500 mb-3"
@@ -106,8 +105,9 @@ function ProfileEditor() {
           <input
             type="password"
             value={newPassword}
+            autoComplete="new-password"
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="새 비밀번호 입력 (4자 이상)"
+            placeholder="새 비밀번호 입력 (8자 이상)"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
           />
         </div>
@@ -124,9 +124,10 @@ function ProfileEditor() {
 
         <button
           type="submit"
-          className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium"
+          disabled={saving}
+          className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium disabled:opacity-50"
         >
-          저장
+          {saving ? '저장 중...' : '저장'}
         </button>
       </form>
 
@@ -134,7 +135,7 @@ function ProfileEditor() {
       <div className="mt-6 pt-6 border-t border-gray-200">
         <h3 className="text-sm font-semibold text-red-600 mb-2">위험 구역</h3>
         <p className="text-xs text-gray-500 mb-3">
-          회원 탈퇴 시 모든 데이터(북마크·후기·신청 현황)가 영구 삭제됩니다.
+          회원 탈퇴 시 모든 데이터(북마크·후기·신청 현황·제보·채팅)가 영구 삭제됩니다.
         </p>
         <button
           onClick={handleDelete}
