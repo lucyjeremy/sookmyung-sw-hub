@@ -1,3 +1,14 @@
+// 고른 학년이 신청할 수 있는 활동인지
+// 시트의 grade 예: "전학년", "4학년", "3학년 이상"
+export function matchesGrade(grade, option) {
+  const text = (grade || '전학년').trim()
+  if (option === '전학년') return text === '전학년'
+  if (text === '전학년') return true
+  const wanted = parseInt(option)
+  const target = parseInt(text)
+  return text.includes('이상') ? wanted >= target : wanted === target
+}
+
 export function applyFiltersAndSort(activities, selected, keyword = '') {
   let result = [...activities]
 
@@ -30,7 +41,13 @@ export function applyFiltersAndSort(activities, selected, keyword = '') {
     result = result.filter(a => teams.includes(a.team))
   }
 
-  //시기
+  // 학년
+  const grades = selected['학년'] || []
+  if (grades.length > 0) {
+    result = result.filter(a => grades.some(g => matchesGrade(a.grade, g)))
+  }
+
+  // 시기
   const periods = selected['시기'] || []
   if (periods.length > 0) {
     const now = new Date()
