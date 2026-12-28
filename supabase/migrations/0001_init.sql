@@ -255,7 +255,7 @@ create function public.delete_my_account() returns void
 language sql security invoker set search_path = ''
 as $$ select private.delete_my_account() $$;
 
--- 서버가 살아 있는지 확인 (무료 프로젝트가 잠들지 않게 매일 한 번 부른다)
+-- 서버가 켜져 있는지 확인할 때 쓴다
 create function public.ping() returns timestamptz
 language sql stable security invoker set search_path = ''
 as $$ select now() $$;
