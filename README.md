@@ -16,7 +16,8 @@
 
 ### 사용자 기능 (로그인 필요)
 회원별 데이터는 서버(Supabase)에 저장되어, 다른 기기에서 로그인해도 그대로 이어집니다.
-- 회원가입·로그인·정보 수정·탈퇴
+- 회원가입: 메일로 받은 확인 번호를 입력해야 가입 완료
+- 로그인·비밀번호 찾기·정보 수정·탈퇴
 - 북마크: 관심 활동 별 표시
 - 신청 현황 관리: 신청완료 / 활동중 / 활동완료 상태 토글
 - 후기 CRUD: 활동완료 상태에 한해 후기 작성/수정/삭제, 별점 평가
@@ -48,7 +49,8 @@
 | 캘린더 | react-calendar |
 | CSV 파싱 | papaparse |
 | 활동 데이터 | Google Sheets |
-| 로그인·회원 데이터 | Supabase (Auth, Postgres, Edge Functions) |
+| 로그인·회원 데이터 | Supabase (Auth, Postgres) |
+| 확인 메일 발송 | Gmail SMTP |
 | 버전 관리 | Git, GitHub |
 | 배포 | GitHub Actions + GitHub Pages |
 | 개발 도구 | VS Code, Node.js |
@@ -109,6 +111,7 @@ sookmyung-sw-hub/
 │   │   └── supabase.js     # 로그인·DB 서버 연결, 오류를 안내 문구로 변환
 │   ├── components/
 │   │   ├── ActivityCard.jsx    # 활동 카드 (북마크/상태/후기 통합)
+│   │   ├── CodeInput.jsx       # 메일로 받은 번호 입력칸, 다시 받기
 │   │   ├── FilterBar.jsx       # 다차원 필터·정렬 (field 옵션은 데이터 기반 동적)
 │   │   ├── Navbar.jsx          # 상단 네비게이션 (관리자 메뉴 조건부 표시)
 │   │   ├── ProfileEditor.jsx   # 회원정보 수정·탈퇴 폼
@@ -116,6 +119,7 @@ sookmyung-sw-hub/
 │   │   ├── ReviewForm.jsx      # 후기 작성·수정 폼
 │   │   ├── ReviewItem.jsx      # 후기 표시
 │   │   ├── SearchBar.jsx       # 제목 검색창
+│   │   ├── SignupCodeForm.jsx  # 회원가입 2단계 (번호 확인)
 │   │   └── SiteLinks.jsx       # 외부 학교 사이트 바로가기
 │   ├── context/
 │   │   ├── UserProvider.jsx    # 로그인한 회원의 데이터를 한 번에 불러와 모든 화면에 공유
@@ -127,10 +131,11 @@ sookmyung-sw-hub/
 │   │   ├── LoginPage.jsx
 │   │   ├── MyPage.jsx          # 마이페이지 (통계, 북마크, 후기, 제보 결과)
 │   │   ├── ReportPage.jsx      # 활동 제보
+│   │   ├── ResetPasswordPage.jsx  # 비밀번호 찾기
 │   │   └── SignupPage.jsx
 │   ├── utils/                  # 비즈니스 로직
 │   │   ├── application.js      # 신청 상태 관리
-│   │   ├── auth.js             # 가입·로그인·탈퇴 + 관리자 확인
+│   │   ├── auth.js             # 가입·로그인·비밀번호 찾기·탈퇴 + 관리자 확인
 │   │   ├── bookmark.js         # 북마크 저장·조회
 │   │   ├── chat.js             # 채팅방·메시지
 │   │   ├── date.js             # 날짜 계산 (D-day 등)
@@ -142,8 +147,10 @@ sookmyung-sw-hub/
 │   ├── index.css               # Tailwind + 전역 스타일
 │   └── main.jsx
 ├── supabase/
-│   ├── migrations/0001_init.sql    # 표, 권한 규칙(RLS), DB 함수
-│   └── functions/signup/index.ts   # 회원가입 처리
+│   ├── migrations/
+│   │   ├── 0001_init.sql           # 표, 권한 규칙(RLS), DB 함수
+│   │   └── 0002_email_check.sql    # 이메일을 확인해야 회원이 되는 규칙
+│   └── templates/                  # 확인 번호 메일 내용
 ├── index.html
 ├── package.json
 ├── vite.config.js
@@ -180,7 +187,7 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 | 표 | 내용 |
 |---|---|
-| profiles | 회원 이름 (이메일·비밀번호는 Supabase Auth가 따로 보관) |
+| profiles | 회원 이름. 이메일을 확인하면 자동으로 생김 (이메일·비밀번호는 Supabase Auth가 따로 보관) |
 | admins | 관리자 목록 |
 | bookmarks | 북마크한 활동 id |
 | application_statuses | 활동별 신청 상태 |
@@ -193,11 +200,24 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 | 상황 | 서버의 처리 |
 |---|---|
+| 이메일을 확인하지 않고 로그인 | 거부 |
 | 다른 회원의 북마크·후기 조회 | 결과 없음 |
 | 다른 회원 이름으로 저장 | 거부 |
 | 활동완료하지 않은 활동에 후기 작성 | 거부 |
 | 본인 제보를 스스로 승인 | 변경되지 않음 |
 | 참여하지 않은 채팅방의 메시지 조회 | 결과 없음 |
+
+### Supabase 대시보드에 넣은 값
+
+코드에 없고 대시보드에서 직접 넣은 설정입니다. 새 프로젝트로 옮길 때 똑같이 넣어야 합니다.
+
+| 항목 | 값 |
+|---|---|
+| 메일 서버 | smtp.gmail.com, 포트 465, Gmail 주소와 앱 비밀번호 |
+| 가입 확인 메일 제목 | `[숙명 SW 비교과 Hub] 가입 확인 번호 {{ .Token }}` |
+| 비밀번호 찾기 메일 제목 | `[숙명 SW 비교과 Hub] 비밀번호 찾기 번호 {{ .Token }}` |
+| 메일 내용 | `supabase/templates/`의 `confirmation.html`, `recovery.html` |
+| 비밀번호 최소 길이 | 8자 |
 
 ---
 
@@ -219,6 +239,12 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 화면에서 숨기는 것과 별개로, 실제 권한은 DB 규칙이 확인합니다.
 
+### 링크 대신 번호로 이메일 확인
+- 휴대폰으로 메일을 열어도, 가입하던 컴퓨터에 번호만 입력하면 이어서 가입할 수 있음
+- 새 비밀번호 저장까지 끝나야 로그인 상태로 바뀜. 중간에 서버가 끊기면 같은 화면에서 이어서 저장
+- 다른 사람이 내 이메일로 먼저 가입을 시도해 두었어도, 번호를 확인한 사람이 입력한 이름과 비밀번호로 저장
+- 가입하지 않은 이메일로 비밀번호 찾기를 해도 같은 안내를 보여 줌 (가입 여부를 남이 알 수 없게)
+
 ### 회원 데이터 한 번에 불러오기
 활동 카드마다 서버에 묻지 않고, 로그인할 때 북마크·신청 상태·후기를 한 번에 불러와 `UserProvider`에서 공유.
 
@@ -236,7 +262,7 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 
 ## 주의사항
 
-- 이메일이 본인 것인지는 확인하지 않습니다. 확인 메일과 비밀번호 찾기는 메일 발송 서비스가 필요해 아직 없습니다.
+- 확인 메일은 Supabase에 연결한 Gmail 계정으로 보냅니다. 그 구글 계정의 비밀번호를 바꾸면 앱 비밀번호가 사라져 메일이 멈추므로, 새로 만들어 Supabase에 다시 넣어야 합니다.
 - Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈추기 때문에, `.github/workflows/keep-awake.yml`이 매일 짧은 요청을 보냅니다. 그래도 멈추면 활동 목록과 캘린더는 그대로 보이고 로그인만 되지 않으며, Supabase 대시보드에서 다시 켤 수 있습니다.
 - 저장소에 60일 동안 변화가 없으면 GitHub가 위 작업을 자동으로 끕니다. Actions 탭에서 다시 켤 수 있습니다.
 - 관리자는 가입한 뒤 Supabase SQL 편집기에서 추가합니다.
@@ -258,6 +284,7 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 - Tailwind CSS 클래스 추천
 - 코드 리뷰 및 리팩토링
 - 회원 데이터를 서버로 옮기는 작업 (표 설계, 권한 규칙, 화면 연결, 테스트)
+- 이메일 확인, 비밀번호 찾기
 
 ---
 
