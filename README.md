@@ -99,6 +99,9 @@ npm run build
 
 ```
 sookmyung-sw-hub/
+├── .github/workflows/
+│   ├── deploy.yml          # main에 올리면 자동 빌드·배포
+│   └── keep-awake.yml      # 무료 DB가 멈추지 않게 매일 요청
 ├── public/                 # 정적 파일
 ├── src/
 │   ├── api/
@@ -234,7 +237,8 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 ## 주의사항
 
 - 이메일이 본인 것인지는 확인하지 않습니다. 확인 메일과 비밀번호 찾기는 메일 발송 서비스가 필요해 아직 없습니다.
-- Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈춥니다. 멈추면 활동 목록과 캘린더는 그대로 보이고, 로그인만 되지 않습니다. Supabase 대시보드에서 다시 켤 수 있습니다.
+- Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈추기 때문에, `.github/workflows/keep-awake.yml`이 매일 짧은 요청을 보냅니다. 그래도 멈추면 활동 목록과 캘린더는 그대로 보이고 로그인만 되지 않으며, Supabase 대시보드에서 다시 켤 수 있습니다.
+- 저장소에 60일 동안 변화가 없으면 GitHub가 위 작업을 자동으로 끕니다. Actions 탭에서 다시 켤 수 있습니다.
 - 관리자는 가입한 뒤 Supabase SQL 편집기에서 추가합니다.
   ```sql
   insert into admins select id from auth.users where email = '관리자 이메일';
