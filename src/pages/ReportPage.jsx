@@ -1,67 +1,61 @@
-import { useState } from 'react'
-import { addReport, getMyReports, getReports, deleteReport } from '../utils/report'
-import { getCurrentUser } from '../utils/auth'
+import { useState, useEffect } from 'react'
+import { addReport, getMyReports, deleteReport } from '../utils/report'
+import { useUser } from '../context/user'
+
+const EMPTY_FORM = { title: '', organization: '', applyLink: '', description: '' }
 
 function ReportPage() {
-  const me = getCurrentUser()
-  const [reports, setReports] = useState(() => 
-    me ? getMyReports(me.email) : []
-  )
-  const [form, setForm] = useState({
-    title: '',
-    organization: '',
-    applyLink: '',
-    description: '',
-  })
+  const { user } = useUser()
+  const [reports, setReports] = useState([])
+  const [error, setError] = useState('')
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [sending, setSending] = useState(false)
 
-  if (!me) {
-    return (
-      <main className="max-w-2xl mx-auto px-6 py-16 text-center">
-        <div className="bg-white rounded-xl border border-gray-200 p-8">
-          <span className="text-5xl">🔒</span>
-          <h2 className="text-xl font-bold text-gray-900 mt-4 mb-2">
-            로그인이 필요해요
-          </h2>
-          <p className="text-sm text-gray-600 mb-6">
-            활동 제보는 로그인한 사용자만 이용할 수 있습니다.
-          </p>
-          <a 
-            href="#/login" 
-            className="inline-block bg-purple-700 text-white px-6 py-2 rounded-lg hover:bg-purple-800 font-medium"
-          >
-            로그인하러 가기
-          </a>
-        </div>
-      </main>
-    )
-  }
+  useEffect(() => {
+    let ignore = false
+    getMyReports(user.id)
+      .then(list => { if (!ignore) setReports(list) })
+      .catch(err => { if (!ignore) setError(err.message) })
+    return () => { ignore = true }
+  }, [user.id])
 
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }))
   }
 
-  const handleSubmit = (e) => {
-  e.preventDefault()
-  if (!form.title.trim() || !form.applyLink.trim()) {
-    alert('제목과 링크는 필수입니다.')
-    return
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.title.trim() || !form.applyLink.trim()) {
+      alert('제목과 링크는 필수입니다.')
+      return
+    }
+    if (!/^https?:\/\//i.test(form.applyLink.trim())) {
+      alert('링크는 http:// 또는 https://로 시작해야 합니다.')
+      return
+    }
+    setSending(true)
+    try {
+      await addReport(form)
+      setForm(EMPTY_FORM)
+      setReports(await getMyReports(user.id))
+      setError('')
+      alert('제보 감사합니다! 관리자 검토 후 반영됩니다.')
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setSending(false)
+    }
   }
-  if (!me) {
-    alert('제보하려면 로그인이 필요합니다.')
-    return
-  }
-  addReport(form)
-  setReports(getMyReports(me.email))  // ← 내 거만
-  setForm({ title: '', organization: '', applyLink: '', description: '' })
-  alert('제보 감사합니다! 관리자 검토 후 반영됩니다.')
-}
 
-const handleDelete = (id) => {
-  if (confirm('제보를 삭제하시겠어요?')) {
-    deleteReport(id)
-    setReports(me ? getMyReports(me.email) : [])  // ← 내 거만
+  const handleDelete = async (id) => {
+    if (!confirm('제보를 삭제하시겠어요?')) return
+    try {
+      await deleteReport(id)
+      setReports(prev => prev.filter(r => r.id !== id))
+    } catch (err) {
+      alert(err.message)
+    }
   }
-}
 
   return (
     <main className="max-w-3xl mx-auto px-6 py-8 space-y-8">
@@ -82,6 +76,7 @@ const handleDelete = (id) => {
             type="text"
             value={form.title}
             onChange={(e) => handleChange('title', e.target.value)}
+            maxLength={200}
             placeholder="예: 2026 AI 캡스톤 디자인 경진대회"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
           />
@@ -95,6 +90,7 @@ const handleDelete = (id) => {
             type="text"
             value={form.organization}
             onChange={(e) => handleChange('organization', e.target.value)}
+            maxLength={100}
             placeholder="예: SW중심대학사업단"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
           />
@@ -121,6 +117,7 @@ const handleDelete = (id) => {
             value={form.description}
             onChange={(e) => handleChange('description', e.target.value)}
             rows={3}
+            maxLength={2000}
             placeholder="활동에 대한 간단한 설명을 적어주세요."
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
           />
@@ -128,9 +125,10 @@ const handleDelete = (id) => {
 
         <button
           type="submit"
-          className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium"
+          disabled={sending}
+          className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium disabled:opacity-50"
         >
-          제보 등록
+          {sending ? '등록 중...' : '제보 등록'}
         </button>
       </form>
 
@@ -139,7 +137,11 @@ const handleDelete = (id) => {
         <h2 className="text-lg font-bold text-gray-900 mb-3">
           내 제보 내역 ({reports.length})
         </h2>
-        {reports.length > 0 ? (
+        {error ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-red-600 text-sm">
+            {error}
+          </div>
+        ) : reports.length > 0 ? (
           <div className="space-y-2">
             {reports.map(r => (
               <div key={r.id} className="bg-white border border-gray-200 rounded-lg p-4">
@@ -148,9 +150,11 @@ const handleDelete = (id) => {
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-gray-900 text-sm">{r.title}</h4>
                       <span className={
-                        r.status === '대기' 
+                        r.status === '대기'
                           ? 'text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded'
-                          : 'text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded'
+                          : r.status === '승인'
+                            ? 'text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded'
+                            : 'text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded'
                       }>
                         {r.status}
                       </span>

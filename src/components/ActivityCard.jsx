@@ -1,59 +1,52 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { isDeadlineSoon, getDaysUntilDeadline } from '../utils/date'
-import { isBookmarked, toggleBookmark } from '../utils/bookmark'
-import { getReviewByActivityId, addReview, updateReview, deleteReview } from '../utils/review'
-import { getStatus, setStatus, STATUS_OPTIONS } from '../utils/application'
+import { STATUS_OPTIONS } from '../utils/application'
+import { useUser } from '../context/user'
 import ReviewForm from './ReviewForm'
 import ReviewItem from './ReviewItem'
-import { getCurrentUser } from '../utils/auth'
-import { useNavigate } from 'react-router-dom'
 
 function ActivityCard({ activity }) {
   const deadlineSoon = isDeadlineSoon(activity.applyEnd)
   const daysLeft = getDaysUntilDeadline(activity.applyEnd)
-  const [bookmarked, setBookmarked] = useState(() => isBookmarked(activity.id))
-  const [appStatus, setAppStatus] = useState(() => getStatus(activity.id))
-  const [review, setReview] = useState(() => getReviewByActivityId(activity.id))
+  const {
+    loginState, bookmarks, statuses, reviews,
+    toggleBookmark, toggleStatus, addReview, updateReview, deleteReview,
+  } = useUser()
+  const isLoggedIn = loginState === 'ready'
+  const bookmarked = bookmarks.includes(activity.id)
+  const appStatus = statuses[activity.id] ?? null
+  const review = reviews.find(r => r.activityId === activity.id)
   const [showForm, setShowForm] = useState(false)
   const navigate = useNavigate()
-  const isLoggedIn = !!getCurrentUser()
 
-  const handleStatusClick = (status) => {
+  // 로그인했으면 실행하고, 저장에 실패하면 알려 줌
+  const runIfLoggedIn = async (action) => {
+    if (loginState === 'checking' || loginState === 'loading') return
+    if (loginState === 'error') {
+      alert('내 정보를 불러오지 못했어요. 새로고침해 주세요.')
+      return
+    }
     if (!isLoggedIn) {
       if (confirm('로그인이 필요한 기능입니다. 로그인 페이지로 이동할까요?')) {
         navigate('/login')
       }
       return
     }
-    const newStatus = setStatus(activity.id, status)
-    setAppStatus(newStatus)
-  }
-
-  const handleBookmarkClick = () => {
-    if (!isLoggedIn) {
-      if (confirm('로그인이 필요한 기능입니다. 로그인 페이지로 이동할까요?')) {
-        navigate('/login')
-      }
-      return
+    try {
+      await action()
+    } catch (err) {
+      alert(err.message)
     }
-    toggleBookmark(activity.id)
-    setBookmarked(prev => !prev)
   }
 
-  const handleAddReview = (content, rating) => {
-    const newReview = addReview(activity.id, activity.title, content, rating)
-    setReview(newReview)
+  const handleStatusClick = (clicked) => runIfLoggedIn(() => toggleStatus(activity.id, clicked))
+
+  const handleBookmarkClick = () => runIfLoggedIn(() => toggleBookmark(activity.id))
+
+  const handleAddReview = async (content, rating) => {
+    await addReview(activity, content, rating)
     setShowForm(false)
-  }
-
-  const handleUpdateReview = (reviewId, content, rating) => {
-    const updated = updateReview(reviewId, content, rating)
-    setReview(updated)
-  }
-
-  const handleDeleteReview = (reviewId) => {
-    deleteReview(reviewId)
-    setReview(null)
   }
 
   // 분야를 쉼표로 분리 (여러 태그 표시)
@@ -173,17 +166,17 @@ function ActivityCard({ activity }) {
 
         {/* 신청 상태 토글 */}
         <div className="flex gap-1 mb-2">
-          {STATUS_OPTIONS.map(status => (
+          {STATUS_OPTIONS.map(option => (
             <button
-              key={status}
-              onClick={() => handleStatusClick(status)}
+              key={option}
+              onClick={() => handleStatusClick(option)}
               className={
-                appStatus === status
+                appStatus === option
                   ? 'flex-1 text-xs py-1.5 rounded bg-purple-700 text-white font-medium'
                   : 'flex-1 text-xs py-1.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200'
               }
             >
-              {status}
+              {option}
             </button>
           ))}
         </div>
@@ -204,8 +197,8 @@ function ActivityCard({ activity }) {
             {review ? (
               <ReviewItem 
                 review={review} 
-                onUpdate={handleUpdateReview}
-                onDelete={handleDeleteReview}
+                onUpdate={updateReview}
+                onDelete={deleteReview}
               />
             ) : showForm ? (
               <ReviewForm

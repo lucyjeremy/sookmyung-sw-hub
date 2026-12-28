@@ -1,5 +1,5 @@
 // 정적 옵션들 (값이 정해진 그룹)
-export const STATIC_FILTER_GROUPS = [
+const STATIC_FILTER_GROUPS = [
   {
     label: '정렬',
     options: ['신청 마감순', '활동 시작순', '최신순'],

@@ -7,15 +7,18 @@ function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setSending(true)
     try {
-      login(email, password)
+      await login(email, password)
       navigate('/')
     } catch (err) {
       setError(err.message)
+      setSending(false)
     }
   }
 
@@ -36,6 +39,7 @@ function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="user@sm.ac.kr"
+              autoComplete="email"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -49,6 +53,7 @@ function LoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -62,9 +67,10 @@ function LoginPage() {
 
           <button
             type="submit"
-            className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium"
+            disabled={sending}
+            className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium disabled:opacity-50"
           >
-            로그인
+            {sending ? '로그인 중...' : '로그인'}
           </button>
         </form>
 

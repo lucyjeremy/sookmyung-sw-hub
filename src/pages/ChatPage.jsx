@@ -1,98 +1,110 @@
 import { useState, useEffect, useRef } from 'react'
-import { getCurrentUser } from '../utils/auth'
-import { getUsers } from '../utils/auth'
-import { 
-  getMyRooms, getOrCreateRoom, getRoomMessages, 
-  sendMessage, deleteRoom 
+import { useUser } from '../context/user'
+import {
+  startChat, getMyRooms, getRoomMessages, sendMessage, deleteRoom
 } from '../utils/chat'
 
+const REFRESH_MS = 3000
+
 function ChatPage() {
-  const me = getCurrentUser()
+  const { user } = useUser()
   const [rooms, setRooms] = useState([])
-  const [selectedRoom, setSelectedRoom] = useState(null)
+  const [selectedRoomId, setSelectedRoomId] = useState(null)
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
   const [showNewChat, setShowNewChat] = useState(false)
   const [otherEmail, setOtherEmail] = useState('')
   const messagesEndRef = useRef(null)
 
-  // 채팅방 목록 갱신
-  const refreshRooms = () => {
-    if (!me) return
-    setRooms(getMyRooms(me.email))
+  const selectedRoom = rooms.find(r => r.id === selectedRoomId)
+
+  // 채팅방 목록과 메시지를 3초마다 새로 불러옴 (상대가 보낸 메시지, 상대가 만든 방 받기)
+  useEffect(() => {
+    let ignore = false
+    const refresh = async () => {
+      if (document.hidden) return  // 다른 탭을 보고 있으면 쉬어 감
+      try {
+        const [newRooms, newMessages] = await Promise.all([
+          getMyRooms(user.id),
+          selectedRoomId ? getRoomMessages(selectedRoomId) : [],
+        ])
+        if (ignore) return
+        setRooms(newRooms)
+        setMessages(newMessages)
+        setError('')
+      } catch (err) {
+        if (!ignore) setError(err.message)
+      }
+    }
+    refresh()
+    const interval = setInterval(refresh, REFRESH_MS)
+    return () => {
+      ignore = true
+      clearInterval(interval)
+    }
+  }, [user.id, selectedRoomId])
+
+  // 새 메시지가 오면 맨 아래로 스크롤
+  const lastMessageId = messages.at(-1)?.id
+  useEffect(() => {
+    if (lastMessageId) messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [lastMessageId])
+
+  const selectRoom = (roomId) => {
+    if (roomId === selectedRoomId) return
+    setMessages([])
+    setSelectedRoomId(roomId)
   }
 
-  // 메시지 갱신
-  const refreshMessages = () => {
-    if (!selectedRoom) return
-    setMessages(getRoomMessages(selectedRoom.id))
-  }
-
-  useEffect(() => {
-    refreshRooms()
-  }, [])
-
-  useEffect(() => {
-    refreshMessages()
-    // 0.5초마다 새 메시지 폴링 (다른 사용자가 보낸 거 받기)
-    const interval = setInterval(refreshMessages, 500)
-    return () => clearInterval(interval)
-  }, [selectedRoom])
-
-  // 새 메시지 오면 자동 스크롤
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
-
-  if (!me) {
-    return (
-      <main className="max-w-2xl mx-auto px-6 py-16 text-center">
-        <p className="text-gray-600 mb-4">채팅을 이용하려면 로그인이 필요합니다.</p>
-      </main>
-    )
-  }
-
-  const handleStartChat = (e) => {
+  const handleStartChat = async (e) => {
     e.preventDefault()
     if (!otherEmail.trim()) return
-    if (otherEmail === me.email) {
-      alert('자기 자신과는 채팅할 수 없어요.')
-      return
+    try {
+      const roomId = await startChat(otherEmail)
+      setRooms(await getMyRooms(user.id))
+      selectRoom(roomId)
+      setShowNewChat(false)
+      setOtherEmail('')
+    } catch (err) {
+      alert(err.message)
     }
-    const users = getUsers()
-    const target = users.find(u => u.email === otherEmail)
-    if (!target) {
-      alert('존재하지 않는 회원입니다.')
-      return
-    }
-    const room = getOrCreateRoom(me.email, otherEmail)
-    refreshRooms()
-    setSelectedRoom(room)
-    setShowNewChat(false)
-    setOtherEmail('')
   }
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e.preventDefault()
-    if (!input.trim() || !selectedRoom) return
-    sendMessage(selectedRoom.id, me.email, input.trim())
-    setInput('')
-    refreshMessages()
+    if (!input.trim() || !selectedRoomId || sending) return
+    setSending(true)
+    try {
+      await sendMessage(selectedRoomId, input.trim())
+      setInput('')
+      setMessages(await getRoomMessages(selectedRoomId))
+    } catch (err) {
+      alert(err.message)  // 보내지 못한 글은 입력칸에 그대로 남음
+    } finally {
+      setSending(false)
+    }
   }
 
-  const handleDelete = (roomId) => {
-    if (!confirm('채팅방을 삭제하시겠어요?')) return
-    deleteRoom(roomId)
-    if (selectedRoom?.id === roomId) setSelectedRoom(null)
-    refreshRooms()
+  const handleDelete = async (roomId) => {
+    if (!confirm('채팅방을 삭제하시겠어요?\n상대방 화면에서도 대화가 사라집니다.')) return
+    try {
+      await deleteRoom(roomId)
+      setRooms(prev => prev.filter(r => r.id !== roomId))
+      if (selectedRoomId === roomId) selectRoom(null)
+    } catch (err) {
+      alert(err.message)
+    }
   }
-
-  const otherParticipant = (room) => 
-    room.participants.find(p => p !== me.email)
 
   return (
     <main className="max-w-7xl mx-auto px-6 py-8">
       <h1 className="text-3xl font-bold text-gray-900 mb-6">채팅</h1>
+
+      {error && (
+        <div className="text-sm text-red-600 bg-red-50 rounded p-3 mb-4">{error}</div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[600px]">
         {/* 채팅방 목록 */}
@@ -140,9 +152,9 @@ function ChatPage() {
               rooms.map(room => (
                 <div
                   key={room.id}
-                  onClick={() => setSelectedRoom(room)}
+                  onClick={() => selectRoom(room.id)}
                   className={
-                    selectedRoom?.id === room.id
+                    selectedRoomId === room.id
                       ? 'p-3 border-b border-gray-100 bg-purple-50 cursor-pointer'
                       : 'p-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer'
                   }
@@ -150,7 +162,7 @@ function ChatPage() {
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="text-sm font-semibold text-gray-900">
-                        {otherParticipant(room)}
+                        {room.otherName}
                       </div>
                       <div className="text-xs text-gray-500 mt-1">
                         {new Date(room.createdAt).toLocaleDateString()}
@@ -175,7 +187,7 @@ function ChatPage() {
             <>
               <div className="p-4 border-b border-gray-100">
                 <h2 className="font-bold text-gray-900">
-                  {otherParticipant(selectedRoom)}
+                  {selectedRoom.otherName}
                 </h2>
               </div>
 
@@ -186,7 +198,7 @@ function ChatPage() {
                   </div>
                 ) : (
                   messages.map(msg => {
-                    const isMine = msg.senderEmail === me.email
+                    const isMine = msg.senderId === user.id
                     return (
                       <div
                         key={msg.id}
@@ -222,12 +234,14 @@ function ChatPage() {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  maxLength={1000}
                   placeholder="메시지 입력..."
                   className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
                 />
                 <button
                   type="submit"
-                  className="bg-purple-700 text-white px-4 rounded-lg hover:bg-purple-800 text-sm"
+                  disabled={sending}
+                  className="bg-purple-700 text-white px-4 rounded-lg hover:bg-purple-800 text-sm disabled:opacity-50"
                 >
                   전송
                 </button>

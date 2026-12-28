@@ -1,53 +1,46 @@
-const STORAGE_KEY = 'activity_reviews'
+import { supabase, unwrap } from '../api/supabase'
 
-// 전체 후기 가져오기 (객체 배열)
-export function getReviews() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
-  }
+// 서버의 줄 → 화면에서 쓰는 모양
+const toReview = (row) => ({
+  id: row.id,
+  activityId: row.activity_id,
+  activityTitle: row.activity_title,
+  content: row.content,
+  rating: row.rating,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+// 내 후기 전체
+export async function getReviews(userId) {
+  const rows = unwrap(
+    await supabase.from('reviews').select().eq('user_id', userId).order('created_at')
+  )
+  return rows.map(toReview)
 }
 
-// 특정 활동의 후기 가져오기
-export function getReviewByActivityId(activityId) {
-  return getReviews().find(r => r.activityId === activityId) || null
-}
-
-// 후기 추가
-export function addReview(activityId, activityTitle, content, rating) {
-  const reviews = getReviews()
-  const newReview = {
-    id: Date.now().toString(),
-    activityId,
-    activityTitle,
-    content,
-    rating,
-    createdAt: new Date().toISOString(),
-  }
-  reviews.push(newReview)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews))
-  return newReview
+// 후기 추가 (활동완료한 활동만. 서버 규칙에서도 확인함)
+export async function addReview(activityId, activityTitle, content, rating) {
+  const row = unwrap(
+    await supabase.from('reviews')
+      .insert({ activity_id: activityId, activity_title: activityTitle, content, rating })
+      .select().single()
+  )
+  return toReview(row)
 }
 
 // 후기 수정
-export function updateReview(reviewId, content, rating) {
-  const reviews = getReviews()
-  const idx = reviews.findIndex(r => r.id === reviewId)
-  if (idx === -1) return null
-  reviews[idx] = { 
-    ...reviews[idx], 
-    content, 
-    rating,
-    updatedAt: new Date().toISOString(),
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews))
-  return reviews[idx]
+export async function updateReview(reviewId, content, rating) {
+  const row = unwrap(
+    await supabase.from('reviews')
+      .update({ content, rating, updated_at: new Date().toISOString() })
+      .eq('id', reviewId)
+      .select().single()
+  )
+  return toReview(row)
 }
 
 // 후기 삭제
-export function deleteReview(reviewId) {
-  const reviews = getReviews().filter(r => r.id !== reviewId)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews))
+export async function deleteReview(reviewId) {
+  unwrap(await supabase.from('reviews').delete().eq('id', reviewId))
 }

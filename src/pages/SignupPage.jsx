@@ -6,17 +6,18 @@ function SignupPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', passwordCheck: '' })
   const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
 
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
-    if (form.password.length < 4) {
-      setError('비밀번호는 4자 이상이어야 합니다.')
+    if (form.password.length < 8) {
+      setError('비밀번호는 8자 이상이어야 합니다.')
       return
     }
     if (form.password !== form.passwordCheck) {
@@ -24,12 +25,14 @@ function SignupPage() {
       return
     }
 
+    setSending(true)
     try {
-      signup({ name: form.name, email: form.email, password: form.password })
-      login(form.email, form.password)
+      await signup({ name: form.name, email: form.email, password: form.password })
+      await login(form.email, form.password)
       navigate('/')
     } catch (err) {
       setError(err.message)
+      setSending(false)
     }
   }
 
@@ -49,6 +52,8 @@ function SignupPage() {
               type="text"
               value={form.name}
               onChange={(e) => handleChange('name', e.target.value)}
+              maxLength={20}
+              autoComplete="name"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -63,6 +68,7 @@ function SignupPage() {
               value={form.email}
               onChange={(e) => handleChange('email', e.target.value)}
               placeholder="user@sm.ac.kr"
+              autoComplete="email"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -76,6 +82,8 @@ function SignupPage() {
               type="password"
               value={form.password}
               onChange={(e) => handleChange('password', e.target.value)}
+              placeholder="8자 이상"
+              autoComplete="new-password"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -89,6 +97,7 @@ function SignupPage() {
               type="password"
               value={form.passwordCheck}
               onChange={(e) => handleChange('passwordCheck', e.target.value)}
+              autoComplete="new-password"
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
             />
@@ -100,11 +109,16 @@ function SignupPage() {
             </div>
           )}
 
+          <p className="text-xs text-gray-500">
+            이름과 이메일은 로그인하고 내 활동을 저장하는 데만 씁니다. 탈퇴하면 바로 삭제됩니다.
+          </p>
+
           <button
             type="submit"
-            className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium"
+            disabled={sending}
+            className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium disabled:opacity-50"
           >
-            가입하기
+            {sending ? '가입 중...' : '가입하기'}
           </button>
         </form>
 
