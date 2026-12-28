@@ -1,12 +1,19 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { signup, login } from '../utils/auth'
+import { Link } from 'react-router-dom'
+import SignupCodeForm from '../components/SignupCodeForm'
+import { signup, checkNewPassword } from '../utils/auth'
 
 function SignupPage() {
-  const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', passwordCheck: '' })
+  const [codeSent, setCodeSent] = useState(false)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+
+  const account = {
+    name: form.name.trim(),
+    email: form.email.trim().toLowerCase(),
+    password: form.password,
+  }
 
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }))
@@ -14,26 +21,35 @@ function SignupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
 
-    if (form.password.length < 8) {
-      setError('비밀번호는 8자 이상이어야 합니다.')
-      return
-    }
-    if (form.password !== form.passwordCheck) {
-      setError('비밀번호가 일치하지 않습니다.')
-      return
-    }
+    const problem = account.name
+      ? checkNewPassword(form.password, form.passwordCheck)
+      : '이름을 입력해 주세요.'
+    setError(problem)
+    if (problem) return
 
     setSending(true)
     try {
-      await signup({ name: form.name, email: form.email, password: form.password })
-      await login(form.email, form.password)
-      navigate('/')
+      await signup(account)
+      setCodeSent(true)
     } catch (err) {
       setError(err.message)
+    } finally {
       setSending(false)
     }
+  }
+
+  if (codeSent) {
+    return (
+      <main className="max-w-md mx-auto px-6 py-16">
+        <div className="bg-white rounded-xl border border-gray-200 p-8">
+          <h1 className="text-2xl font-bold text-gray-900 mb-6 text-center">
+            이메일 확인
+          </h1>
+          <SignupCodeForm account={account} onBack={() => setCodeSent(false)} />
+        </div>
+      </main>
+    )
   }
 
   return (
@@ -110,7 +126,8 @@ function SignupPage() {
           )}
 
           <p className="text-xs text-gray-500">
-            이름과 이메일은 로그인하고 내 활동을 저장하는 데만 씁니다. 탈퇴하면 바로 삭제됩니다.
+            이름과 이메일은 확인 번호를 보내고, 로그인하고, 내 활동을 저장하는 데만 씁니다.
+            탈퇴하면 사이트에 저장된 정보는 바로 삭제됩니다.
           </p>
 
           <button
@@ -118,7 +135,7 @@ function SignupPage() {
             disabled={sending}
             className="w-full bg-purple-700 text-white py-2 rounded-lg hover:bg-purple-800 font-medium disabled:opacity-50"
           >
-            {sending ? '가입 중...' : '가입하기'}
+            {sending ? '메일 보내는 중...' : '확인 번호 받기'}
           </button>
         </form>
 
