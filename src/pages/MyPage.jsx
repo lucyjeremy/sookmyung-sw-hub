@@ -1,62 +1,42 @@
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
-import { getBookmarks } from '../utils/bookmark'
-import { getReviews } from '../utils/review'
-import { getActivityIdsByStatus, STATUS_OPTIONS } from '../utils/application'
+import { STATUS_OPTIONS } from '../utils/application'
+import { getMyReports } from '../utils/report'
+import { useUser } from '../context/user'
 import ActivityCard from '../components/ActivityCard'
 import ProfileEditor from '../components/ProfileEditor'
-import { getMyReports } from '../utils/report'
-import { Link } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'  // 이미 있을 수도 있음. 없으면 맨 위 import에 추가
-import { getCurrentUser } from '../utils/auth'  // 맨 위 import에 추가
 
 const COLORS = ['#7c3aed', '#2563eb', '#16a34a', '#ea580c', '#dc2626', '#0891b2', '#a855f7']
 
 function MyPage({ activities }) {
-  const me = getCurrentUser()
-  
-  if (!me) {
-    return (
-      <main className="max-w-2xl mx-auto px-6 py-16 text-center">
-        <div className="bg-white rounded-xl border border-gray-200 p-8">
-          <span className="text-5xl">🔒</span>
-          <h2 className="text-xl font-bold text-gray-900 mt-4 mb-2">
-            로그인이 필요해요
-          </h2>
-          <p className="text-sm text-gray-600 mb-6">
-            마이페이지는 로그인한 사용자만 이용할 수 있습니다.
-          </p>
-          <a 
-            href="#/login" 
-            className="inline-block bg-purple-700 text-white px-6 py-2 rounded-lg hover:bg-purple-800 font-medium"
-          >
-            로그인하러 가기
-          </a>
-        </div>
-      </main>
-    )
-  }
+  const { user, bookmarks, statuses, reviews } = useUser()
+  const [reports, setReports] = useState([])
+  const [reportError, setReportError] = useState('')
 
-  const bookmarkIds = getBookmarks()
-  const reviews = getReviews()
-  const reports = getMyReports(me.email)
+  useEffect(() => {
+    let ignore = false
+    getMyReports(user.id)
+      .then(list => { if (!ignore) setReports(list) })
+      .catch(err => { if (!ignore) setReportError(err.message) })
+    return () => { ignore = true }
+  }, [user.id])
 
   // 상태별 활동 목록
   const activitiesByStatus = useMemo(() => {
     const result = {}
     STATUS_OPTIONS.forEach(status => {
-      const ids = getActivityIdsByStatus(status)
-      result[status] = activities.filter(a => ids.includes(a.id))
+      result[status] = activities.filter(a => statuses[a.id] === status)
     })
     return result
-  }, [activities])
+  }, [activities, statuses])
 
   const completedActivities = activitiesByStatus['활동완료']
 
   // 북마크한 활동들
   const bookmarkedActivities = useMemo(
-    () => activities.filter(a => bookmarkIds.includes(a.id)),
-    [activities, bookmarkIds]
+    () => activities.filter(a => bookmarks.includes(a.id)),
+    [activities, bookmarks]
   )
 
   // 세부 분야 통계 (참여한 활동 기준)
@@ -271,7 +251,11 @@ function MyPage({ activities }) {
             제보하기 →
           </Link>
         </div>
-        {reports.length > 0 ? (
+        {reportError ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-red-600 text-sm">
+            {reportError}
+          </div>
+        ) : reports.length > 0 ? (
           <div className="space-y-2">
             {reports.map(r => (
               <div key={r.id} className="bg-white border border-gray-200 rounded-lg p-4">
@@ -280,9 +264,11 @@ function MyPage({ activities }) {
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-gray-900 text-sm">{r.title}</h4>
                       <span className={
-                        r.status === '대기' 
+                        r.status === '대기'
                           ? 'text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded'
-                          : 'text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded'
+                          : r.status === '승인'
+                            ? 'text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded'
+                            : 'text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded'
                       }>
                         {r.status}
                       </span>

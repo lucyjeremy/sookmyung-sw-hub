@@ -1,15 +1,26 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { isAdmin } from '../utils/auth'
-import { getReports, updateReportStatus, deleteReport } from '../utils/report'
+import { useUser } from '../context/user'
+import { getAllReports, updateReportStatus, deleteReport } from '../utils/report'
 
 function AdminPage() {
   const navigate = useNavigate()
-  const [reports, setReports] = useState(() => getReports())
+  const { isAdmin } = useUser()
+  const [reports, setReports] = useState([])
+  const [error, setError] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [comment, setComment] = useState('')
 
-  if (!isAdmin()) {
+  useEffect(() => {
+    if (!isAdmin) return
+    let ignore = false
+    getAllReports()
+      .then(list => { if (!ignore) setReports(list) })
+      .catch(err => { if (!ignore) setError(err.message) })
+    return () => { ignore = true }
+  }, [isAdmin])
+
+  if (!isAdmin) {
     return (
       <main className="max-w-2xl mx-auto px-6 py-16 text-center">
         <div className="bg-white rounded-xl border border-gray-200 p-8">
@@ -31,26 +42,26 @@ function AdminPage() {
     )
   }
 
-  const refresh = () => setReports(getReports())
-
-  const handleApprove = (id) => {
-    updateReportStatus(id, '승인', comment)
-    setEditingId(null)
-    setComment('')
-    refresh()
+  // 서버에 저장한 뒤 목록을 새로 불러옴
+  const saveAndRefresh = async (save) => {
+    try {
+      await save()
+      setEditingId(null)
+      setComment('')
+      setReports(await getAllReports())
+      setError('')
+    } catch (err) {
+      alert(err.message)
+    }
   }
 
-  const handleReject = (id) => {
-    updateReportStatus(id, '반려', comment)
-    setEditingId(null)
-    setComment('')
-    refresh()
-  }
+  const handleApprove = (id) => saveAndRefresh(() => updateReportStatus(id, '승인', comment))
+
+  const handleReject = (id) => saveAndRefresh(() => updateReportStatus(id, '반려', comment))
 
   const handleDelete = (id) => {
     if (!confirm('이 제보를 완전히 삭제하시겠어요?')) return
-    deleteReport(id)
-    refresh()
+    saveAndRefresh(() => deleteReport(id))
   }
 
   const pending = reports.filter(r => r.status === '대기')
@@ -62,6 +73,10 @@ function AdminPage() {
         <h1 className="text-3xl font-bold text-gray-900">관리자 페이지</h1>
         <p className="text-sm text-gray-600 mt-2">활동 제보를 검토하고 승인/반려할 수 있습니다.</p>
       </div>
+
+      {error && (
+        <div className="text-sm text-red-600 bg-red-50 rounded p-3">{error}</div>
+      )}
 
       {/* 요약 */}
       <div className="grid grid-cols-3 gap-4">
@@ -101,12 +116,8 @@ function AdminPage() {
 
                 {/* 작성자 정보 추가 */}
                 <div className="text-xs text-gray-500 mb-1">
-                  제보자: {r.authorName || '익명'} ({r.authorEmail || 'anonymous'})
+                  제보자: {r.authorName}
                 </div>
-
-                {r.organization && (
-                  <div className="text-sm text-gray-600 mb-1">기관: {r.organization}</div>
-                )}
 
                 {r.organization && (
                   <div className="text-sm text-gray-600 mb-1">기관: {r.organization}</div>
@@ -129,6 +140,7 @@ function AdminPage() {
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
                       rows={2}
+                      maxLength={1000}
                       placeholder="검토 코멘트 (선택)"
                       className="w-full border border-gray-300 rounded p-2 text-sm"
                     />
@@ -195,7 +207,7 @@ function AdminPage() {
 
                     {/* 작성자 추가 */}
                     <div className="text-xs text-gray-500 mt-1">
-                      제보자: {r.authorName || '익명'}
+                      제보자: {r.authorName}
                     </div>
 
                     {r.adminComment && (
