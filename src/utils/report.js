@@ -1,51 +1,56 @@
-const STORAGE_KEY = 'activity_reports'
+import { supabase, unwrap } from '../api/supabase'
 
-export function getReports() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
-  }
-}
+// 서버의 줄 → 화면에서 쓰는 모양
+const toReport = (row) => ({
+  id: row.id,
+  title: row.title,
+  organization: row.organization,
+  applyLink: row.apply_link,
+  description: row.description,
+  status: row.status,
+  adminComment: row.admin_comment,
+  createdAt: row.created_at,
+  authorName: row.author?.name,
+})
 
-export function addReport(data) {
-  const reports = getReports()
-  const user = JSON.parse(localStorage.getItem('current_user') || 'null')
-  const newReport = {
-    id: Date.now().toString(),
-    ...data,
-    authorEmail: user?.email || 'anonymous',  // 작성자 기록
-    authorName: user?.name || '익명',
-    status: '대기',
-    createdAt: new Date().toISOString(),
-  }
-  reports.push(newReport)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reports))
-  return newReport
+// 제보 등록 (제보자와 '대기' 상태는 서버가 채움)
+export async function addReport({ title, organization, applyLink, description }) {
+  unwrap(
+    await supabase.from('reports').insert({
+      title: title.trim(),
+      organization: organization.trim(),
+      apply_link: applyLink.trim(),
+      description: description.trim(),
+    })
+  )
 }
 
 // 내 제보만 가져오기
-export function getMyReports(email) {
-  return getReports().filter(r => r.authorEmail === email)
+export async function getMyReports(userId) {
+  const rows = unwrap(
+    await supabase.from('reports').select().eq('user_id', userId).order('created_at')
+  )
+  return rows.map(toReport)
 }
 
-export function deleteReport(reportId) {
-  const reports = getReports().filter(r => r.id !== reportId)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reports))
+export async function deleteReport(reportId) {
+  unwrap(await supabase.from('reports').delete().eq('id', reportId))
+}
+
+// 관리자: 전체 제보 (관리자가 아니면 서버가 본인 제보만 돌려줌)
+export async function getAllReports() {
+  const rows = unwrap(
+    await supabase.from('reports').select('*, author:profiles(name)').order('created_at')
+  )
+  return rows.map(toReport)
 }
 
 // 관리자: 제보 상태 변경 + 코멘트
-export function updateReportStatus(reportId, status, adminComment) {
-  const reports = getReports()
-  const idx = reports.findIndex(r => r.id === reportId)
-  if (idx === -1) return null
-  reports[idx] = {
-    ...reports[idx],
-    status,
-    adminComment: adminComment || '',
-    reviewedAt: new Date().toISOString(),
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reports))
-  return reports[idx]
+export async function updateReportStatus(reportId, status, adminComment) {
+  unwrap(
+    await supabase.from('reports')
+      .update({ status, admin_comment: adminComment.trim(), reviewed_at: new Date().toISOString() })
+      .eq('id', reportId)
+      .select('id').single()
+  )
 }

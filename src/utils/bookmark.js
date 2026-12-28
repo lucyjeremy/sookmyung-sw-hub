@@ -1,27 +1,25 @@
-// localStorage 키
-const STORAGE_KEY = 'bookmarked_activities'
+import { supabase, unwrap } from '../api/supabase'
 
-// 북마크된 id 목록 가져오기
-export function getBookmarks() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
+// 북마크한 활동 id 목록
+export async function getBookmarks(userId) {
+  const rows = unwrap(
+    await supabase.from('bookmarks').select('activity_id').eq('user_id', userId).order('created_at')
+  )
+  return rows.map(row => row.activity_id)
+}
+
+// 북마크 저장 (on이 false면 해제)
+export async function saveBookmark(userId, activityId, on) {
+  if (on) {
+    unwrap(
+      await supabase.from('bookmarks').upsert(
+        { activity_id: activityId },
+        { onConflict: 'user_id,activity_id', ignoreDuplicates: true }
+      )
+    )
+  } else {
+    unwrap(
+      await supabase.from('bookmarks').delete().eq('user_id', userId).eq('activity_id', activityId)
+    )
   }
-}
-
-// 특정 활동이 북마크 됐는지 확인
-export function isBookmarked(id) {
-  return getBookmarks().includes(id)
-}
-
-// 북마크 토글 (켜져있으면 끔, 꺼져있으면 켬)
-export function toggleBookmark(id) {
-  const current = getBookmarks()
-  const newList = current.includes(id)
-    ? current.filter(bId => bId !== id)
-    : [...current, id]
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(newList))
-  return newList
 }

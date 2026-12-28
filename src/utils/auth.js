@@ -1,106 +1,78 @@
-const USER_KEY = 'current_user'
-const USERS_KEY = 'registered_users'
+import { supabase, unwrap, SERVER_MESSAGE } from '../api/supabase'
 
-// 현재 로그인된 사용자
-export function getCurrentUser() {
-  try {
-    const stored = localStorage.getItem(USER_KEY)
-    return stored ? JSON.parse(stored) : null
-  } catch {
-    return null
-  }
+// 로그인 서버의 오류 코드 → 안내 문구
+const AUTH_MESSAGES = {
+  invalid_credentials: '이메일 또는 비밀번호가 일치하지 않습니다.',
+  over_request_rate_limit: '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.',
+  same_password: '지금과 다른 비밀번호를 입력해 주세요.',
+  weak_password: '더 어려운 비밀번호를 써 주세요.',
 }
 
-// 가입된 사용자 목록
-export function getUsers() {
-  try {
-    const stored = localStorage.getItem(USERS_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
-  }
+function toAuthError(error) {
+  console.error(error)
+  return new Error(AUTH_MESSAGES[error.code] || SERVER_MESSAGE)
 }
 
-// 회원가입
-export function signup({ email, password, name }) {
-  const users = getUsers()
-  if (users.find(u => u.email === email)) {
-    throw new Error('이미 가입된 이메일입니다.')
+// 회원가입 (계정은 서버 함수 supabase/functions/signup이 만듦)
+export async function signup({ name, email, password }) {
+  const { error } = await supabase.functions.invoke('signup', {
+    body: { name, email, password },
+  })
+  if (error) {
+    // 서버 함수가 보낸 안내 문구가 있으면 그대로 보여 줌 (예: 이미 가입된 이메일입니다.)
+    const body = error.context instanceof Response
+      ? await error.context.json().catch(() => null)
+      : null
+    throw new Error(body?.message || SERVER_MESSAGE)
   }
-  const newUser = { email, password, name, createdAt: new Date().toISOString() }
-  users.push(newUser)
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
-  return newUser
 }
 
 // 로그인
-export function login(email, password) {
-  const user = getUsers().find(u => u.email === email && u.password === password)
-  if (!user) {
-    throw new Error('이메일 또는 비밀번호가 일치하지 않습니다.')
+export async function login(email, password) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+  if (error) throw toAuthError(error)
+}
+
+// 로그아웃 (지금 쓰는 기기에서만)
+export async function logout() {
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
+  if (error) throw toAuthError(error)
+}
+
+// 회원 이름
+export async function getName(userId) {
+  const row = unwrap(
+    await supabase.from('profiles').select('name').eq('id', userId).maybeSingle()
+  )
+  return row?.name ?? null
+}
+
+export async function updateName(userId, name) {
+  unwrap(await supabase.from('profiles').update({ name }).eq('id', userId))
+}
+
+// 비밀번호 변경 (현재 비밀번호가 맞는지 먼저 확인)
+export async function changePassword(email, currentPassword, newPassword) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password: currentPassword })
+  if (error?.code === 'invalid_credentials') {
+    throw new Error('현재 비밀번호가 일치하지 않습니다.')
   }
-  const { password: _, ...safeUser } = user
-  localStorage.setItem(USER_KEY, JSON.stringify(safeUser))
-  return safeUser
+  if (error) throw toAuthError(error)
+
+  const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+  if (updateError) throw toAuthError(updateError)
 }
 
-// 로그아웃
-export function logout() {
-  localStorage.removeItem(USER_KEY)
+// 회원 탈퇴 (서버에서 계정을 지우면 북마크·후기 등 본인 데이터도 함께 지워짐)
+export async function deleteAccount() {
+  unwrap(await supabase.rpc('delete_my_account'))
+  await supabase.auth.signOut({ scope: 'local' })
 }
 
-// 회원정보 수정 (이름, 비밀번호)
-export function updateProfile({ name, currentPassword, newPassword }) {
-  const current = getCurrentUser()
-  if (!current) throw new Error('로그인이 필요합니다.')
-
-  const users = getUsers()
-  const idx = users.findIndex(u => u.email === current.email)
-  if (idx === -1) throw new Error('사용자를 찾을 수 없습니다.')
-
-  // 비밀번호 바꾸려면 현재 비번 확인
-  if (newPassword) {
-    if (users[idx].password !== currentPassword) {
-      throw new Error('현재 비밀번호가 일치하지 않습니다.')
-    }
-    if (newPassword.length < 4) {
-      throw new Error('새 비밀번호는 4자 이상이어야 합니다.')
-    }
-    users[idx].password = newPassword
-  }
-
-  if (name) {
-    users[idx].name = name
-  }
-
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
-
-  // 현재 로그인된 사용자 정보도 갱신
-  const { password: _, ...safeUser } = users[idx]
-  localStorage.setItem(USER_KEY, JSON.stringify(safeUser))
-  return safeUser
-}
-
-// 회원 탈퇴 (모든 사용자 데이터 삭제)
-export function deleteAccount() {
-  const current = getCurrentUser()
-  if (!current) throw new Error('로그인이 필요합니다.')
-
-  const users = getUsers().filter(u => u.email !== current.email)
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
-  localStorage.removeItem(USER_KEY)
-
-  // 본인이 만든 데이터도 다 삭제
-  localStorage.removeItem('bookmarked_activities')
-  localStorage.removeItem('activity_reviews')
-  localStorage.removeItem('application_status')
-  localStorage.removeItem('activity_reports')
-}
-
-// 관리자 이메일 (하드코딩)
-const ADMIN_EMAILS = ['kimjunyoung@sookmyung.ac.kr']
-
-export function isAdmin() {
-  const user = getCurrentUser()
-  return user && ADMIN_EMAILS.includes(user.email)
+// 관리자인지 확인 (관리자 목록은 서버의 admins 표에 있음)
+export async function checkAdmin(userId) {
+  const row = unwrap(
+    await supabase.from('admins').select('user_id').eq('user_id', userId).maybeSingle()
+  )
+  return row !== null
 }
