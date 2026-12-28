@@ -1,0 +1,27 @@
+name: Keep database awake
+
+# Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈추기 때문에, 매일 짧은 요청을 보낸다.
+# 요청이 실패하면 이 작업도 실패로 표시되어 GitHub가 메일로 알려 준다.
+on:
+  schedule:
+    - cron: '17 21 * * *' # 매일 오전 6시 17분 (한국 시간)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: DB에 요청 3번 보내기
+        env:
+          SUPABASE_URL: https://umyibswvjklhvuswwuzv.supabase.co
+          SUPABASE_KEY: sb_publishable_OhB7Bi8UaOSWnnaJwUO0oA_zl-OmmRb # 공개용 키
+        run: |
+          for i in 1 2 3; do
+            curl --fail --silent --show-error --max-time 30 --retry 3 \
+              -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}'
+            echo
+            sleep 5
+          done
