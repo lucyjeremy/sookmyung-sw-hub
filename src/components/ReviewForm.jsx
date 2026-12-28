@@ -3,14 +3,22 @@ import { useState } from 'react'
 function ReviewForm({ initialContent = '', initialRating = 5, onSubmit, onCancel }) {
   const [content, setContent] = useState(initialContent)
   const [rating, setRating] = useState(initialRating)
+  const [saving, setSaving] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!content.trim()) {
       alert('후기 내용을 입력해주세요.')
       return
     }
-    onSubmit(content.trim(), rating)
+    setSaving(true)
+    try {
+      await onSubmit(content.trim(), rating)
+    } catch (err) {
+      alert(err.message)  // 저장에 실패해도 쓰던 내용은 그대로 남음
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -43,6 +51,7 @@ function ReviewForm({ initialContent = '', initialRating = 5, onSubmit, onCancel
           value={content}
           onChange={(e) => setContent(e.target.value)}
           rows={4}
+          maxLength={2000}
           placeholder="활동에 대한 솔직한 후기를 남겨주세요."
           className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-purple-500"
         />
@@ -61,9 +70,10 @@ function ReviewForm({ initialContent = '', initialRating = 5, onSubmit, onCancel
         )}
         <button
           type="submit"
-          className="px-4 py-2 text-sm bg-purple-700 text-white rounded-lg hover:bg-purple-800"
+          disabled={saving}
+          className="px-4 py-2 text-sm bg-purple-700 text-white rounded-lg hover:bg-purple-800 disabled:opacity-50"
         >
-          저장
+          {saving ? '저장 중...' : '저장'}
         </button>
       </div>
     </form>

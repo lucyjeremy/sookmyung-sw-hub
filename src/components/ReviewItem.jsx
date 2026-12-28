@@ -9,13 +9,22 @@ function ReviewItem({ review, onUpdate, onDelete }) {
       <ReviewForm
         initialContent={review.content}
         initialRating={review.rating}
-        onSubmit={(content, rating) => {
-          onUpdate(review.id, content, rating)
+        onSubmit={async (content, rating) => {
+          await onUpdate(review.id, content, rating)
           setEditing(false)
         }}
         onCancel={() => setEditing(false)}
       />
     )
+  }
+
+  const handleDelete = async () => {
+    if (!confirm('정말 삭제하시겠어요?')) return
+    try {
+      await onDelete(review.id)
+    } catch (err) {
+      alert(err.message)
+    }
   }
 
   return (
@@ -43,9 +52,7 @@ function ReviewItem({ review, onUpdate, onDelete }) {
             수정
           </button>
           <button
-            onClick={() => {
-              if (confirm('정말 삭제하시겠어요?')) onDelete(review.id)
-            }}
+            onClick={handleDelete}
             className="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded"
           >
             삭제

@@ -5,6 +5,7 @@ import SiteLinks from './components/SiteLinks'
 import ActivityCard from './components/ActivityCard'
 import FilterBar from './components/FilterBar'
 import SearchBar from './components/SearchBar'
+import RequireLogin from './components/RequireLogin'
 import MyPage from './pages/MyPage'
 import CalendarPage from './pages/CalendarPage'
 import ReportPage from './pages/ReportPage'
@@ -126,12 +127,28 @@ function App() {
               />
             } 
           />
-          <Route path="/mypage" element={<MyPage activities={activities} />} />
-          <Route path="/report" element={<ReportPage />} />
+          <Route
+            path="/mypage"
+            element={
+              <RequireLogin feature="마이페이지는">
+                <MyPage activities={activities} />
+              </RequireLogin>
+            }
+          />
+          <Route
+            path="/report"
+            element={<RequireLogin feature="활동 제보는"><ReportPage /></RequireLogin>}
+          />
+          <Route
+            path="/chat"
+            element={<RequireLogin feature="채팅은"><ChatPage /></RequireLogin>}
+          />
+          <Route
+            path="/admin"
+            element={<RequireLogin feature="관리자 페이지는"><AdminPage /></RequireLogin>}
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/admin" element={<AdminPage />} />
         </Routes>
       </div>
     </HashRouter>
