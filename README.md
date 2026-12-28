@@ -234,8 +234,7 @@ WISE 활동은 콘솔 기반 스크래핑 스크립트로 자동 추출, 그 외
 ## 주의사항
 
 - 이메일이 본인 것인지는 확인하지 않습니다. 확인 메일과 비밀번호 찾기는 메일 발송 서비스가 필요해 아직 없습니다.
-- Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈춥니다. 매일 짧은 요청을 보내 막습니다. (`.github/workflows/keep-awake.yml`)
-  저장소에 60일 동안 변화가 없으면 GitHub가 이 작업을 끄므로, 그때는 Actions 탭에서 다시 켜야 합니다.
+- Supabase 무료 프로젝트는 일주일쯤 거의 쓰지 않으면 멈춥니다. 멈추면 활동 목록과 캘린더는 그대로 보이고, 로그인만 되지 않습니다. Supabase 대시보드에서 다시 켤 수 있습니다.
 - 관리자는 가입한 뒤 Supabase SQL 편집기에서 추가합니다.
   ```sql
   insert into admins select id from auth.users where email = '관리자 이메일';
