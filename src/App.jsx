@@ -32,9 +32,7 @@ function HomePage({ activities, loading, error, selected, onToggle, keyword, onK
       <div className="text-sm text-gray-600 mb-4">
         {loading ? (
           '활동 불러오는 중...'
-        ) : error ? (
-          <span className="text-red-600">에러: {error}</span>
-        ) : (
+        ) : !error && (
           <>
             활동 <span className="font-semibold text-gray-900">{visibleActivities.length}개</span>
             {visibleActivities.length !== activities.length && (
@@ -67,23 +65,24 @@ function App() {
   const [activities, setActivities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  
+  const [tryCount, setTryCount] = useState(0)
+
   // 필터 상태 — 메인이랑 캘린더가 공유
   const [selected, setSelected] = useState({})
   const [keyword, setKeyword] = useState('')
 
   useEffect(() => {
     fetchActivities()
-      .then(data => {
-        setActivities(data)
-        setLoading(false)
-      })
-      .catch(err => {
-        console.error(err)
-        setError(err.message)
-        setLoading(false)
-      })
-  }, [])
+      .then(setActivities)
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [tryCount])
+
+  const handleRetry = () => {
+    setError(null)
+    setLoading(true)
+    setTryCount(count => count + 1)
+  }
 
   const handleToggle = (group, option) => {
     setSelected(prev => {
@@ -103,6 +102,14 @@ function App() {
     <HashRouter>
       <div className="min-h-screen bg-gray-50">
         <Navbar />
+        {error && (
+          <div className="bg-red-50 border-b border-red-200 px-6 py-3 text-sm text-red-700 text-center">
+            {error}{' '}
+            <button onClick={handleRetry} className="font-semibold underline">
+              다시 시도
+            </button>
+          </div>
+        )}
         <Routes>
           <Route 
             path="/" 
