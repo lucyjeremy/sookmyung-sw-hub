@@ -11,6 +11,7 @@ import CalendarPage from './pages/CalendarPage'
 import ReportPage from './pages/ReportPage'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import ChatPage from './pages/ChatPage'
 import AdminPage from './pages/AdminPage'
 import { fetchActivities } from './api/activities'
@@ -149,6 +150,7 @@ function App() {
           />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Routes>
       </div>
     </HashRouter>
